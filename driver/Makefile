@@ -1,3 +1,6 @@
+MOK_PRIV := /var/lib/shim-signed/mok/MOK.priv
+MOK_DER := /var/lib/shim-signed/mok/MOK.der
+
 ifeq ($(KERNELRELEASE), )
 KERNELDIR := /lib/modules/$(shell uname -r)/build
 PWD :=$(shell pwd)
@@ -9,8 +12,16 @@ load:
 	insmod ch34x_pis.ko
 unload:
 	rmmod ch34x_pis
+sign:
+	$(KERNELDIR)/scripts/sign-file sha512 $(MOK_PRIV) $(MOK_DER) ch34x_pis.ko
 install: default
+	@if mokutil --sb-state | grep -q "SecureBoot enabled"; then \
+		echo "Secure Boot is enabled, signing module..."; \
+		$(MAKE) sign; \
+	fi
+    
 	insmod ch34x_pis.ko || true
+	@echo "Installing module..."
 	mkdir -p /lib/modules/$(shell uname -r)/kernel/drivers/usb/misc || true
 	cp -f ./ch34x_pis.ko /lib/modules/$(shell uname -r)/kernel/drivers/usb/misc/ || true
 	depmod -a

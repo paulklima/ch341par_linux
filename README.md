@@ -20,6 +20,68 @@ Before the driver works, you should make sure that the ch341/ch347/ch339 device 
 
 If ch341/ch347/ch339 device works well, the driver will created devices named "ch34x_pis*" in /dev directory.
 
+## Setting up udev rules for CH341 device access with UDEV
+
+You can create a udev rule to automatically set the correct permissions when the device is connected. Here's how:
+
+### 1. Create a group for device access
+
+You can either use an existing group like "plugdev" or create a custom group:
+
+```bash
+# Check if plugdev exists
+grep plugdev /etc/group
+
+# If not, create a dedicated group
+sudo groupadd ch341users
+```
+
+### 2. Add your user to the group
+
+```bash
+# Using existing plugdev group
+sudo usermod -a -G plugdev $USER
+
+# OR using custom group
+sudo usermod -a -G ch341users $USER
+```
+
+### 3. Create a udev rule
+
+```bash
+sudo nano /etc/udev/rules.d/99-ch341.rules
+```
+
+Add this content:
+
+```
+# CH341 programmer device
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="5512", MODE="0666", GROUP="plugdev"
+# For devices created by the ch34x_pis driver
+KERNEL=="ch34x_pis*", MODE="0666", GROUP="plugdev"
+```
+
+(Replace "plugdev" with "ch341users" if you created a custom group)
+
+### 4. Apply the new rules
+
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+### 5. Disconnect and reconnect your device
+
+After reconnecting, check the permissions:
+
+```bash
+ls -la /dev/ch34x_pis*
+```
+
+You should now see that the device has read/write permissions for the group, and your user should be able to access it without needing sudo.
+
+**Note:** You'll need to log out and back in for the new group membership to take effect. Alternatively, you can use `newgrp plugdev` (or `newgrp ch341users`) to temporarily apply the new group in your current session.
+
 ## Application Operating Overview
 
 1. Copy the dynamic library in "lib" directory to system default library path: "sudo cp libch347.so /usr/lib"
